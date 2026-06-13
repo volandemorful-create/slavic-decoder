@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Буквенная расшифровка и миссия</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 15px;
+      background: var(--tg-theme-bg-color, #fafafa);
+      color: var(--tg-theme-text-color, #222);
+    }
+    h1 {
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+    p.hint {
+      font-size: 13px;
+      color: var(--tg-theme-hint-color, #555);
+      margin-bottom: 12px;
+    }
+    textarea {
+      width: 100%;
+      height: 70px;
+      font-size: 14px;
+      padding: 8px;
+      box-sizing: border-box;
+      margin-bottom: 10px;
+      border-radius: 4px;
+      border: 1px solid var(--tg-theme-button-color, #ccc);
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      color: var(--tg-theme-text-color, #222);
+    }
+    button {
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      border-radius: 4px;
+      border: 1px solid var(--tg-theme-button-color, #aaa);
+      background: var(--tg-theme-button-color, #e0e0e0);
+      color: var(--tg-theme-button-text-color, #fff);
+      margin-right: 8px;
+    }
+    button:hover {
+      opacity: 0.9;
+    }
+    .result {
+      margin-top: 15px;
+      background: var(--tg-theme-secondary-bg-color, #fff);
+      border: 1px solid var(--tg-theme-hint-color, #ddd);
+      padding: 12px;
+      border-radius: 4px;
+    }
+    .word-title {
+      font-weight: bold;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+    .letter-row {
+      margin-bottom: 6px;
+      padding: 5px;
+      background: var(--tg-theme-bg-color, #f7f7f7);
+      border-radius: 3px;
+    }
+    .letter-name {
+      font-weight: bold;
+    }
+    .meaning {
+      margin-left: 5px;
+      font-size: 12px;
+    }
+    .formula {
+      margin-top: 12px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .mission {
+      margin-top: 15px;
+      padding: 10px;
+      background: var(--tg-theme-button-color, #e8f4fd);
+      border: 1px solid var(--tg-theme-button-color, #b3d7f5);
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .mission-title {
+      font-weight: bold;
+      margin-bottom: 6px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🔮 Буквенная расшифровка и миссия</h1>
+<p class="hint">
+  Введи имя (или полное имя) — получишь разбор по буквам и портрет миссии человека.
+</p>
+
+<textarea id="inputText" placeholder="Введите имя (например: Владимир, Мария, Владимир Басенков)"></textarea>
+<div>
+  <button id="analyzeBtn">Расшифровать</button>
+  <button id="downloadBtn" style="display:none;">Скачать результат</button>
+</div>
+
+<div id="result" class="result" style="display:none;"></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+const LETTER_DATA = {
+  "а": {
+    name: "Аз",
+    theological: "Личность перед Богом, начало пути",
+    symbolic: "\"Я\" как ответ на призыв",
+    national: "Человек, поставленный в ответственность за слово и землю",
+    key: ["личность", "начало", "я", "ответственность"],
+  },
+  "б": {
+    name: "Буки",
+    theological: "Дар письмена и учения",
+    symbolic: "Книга, знание, память",
+    national: "Книжность, грамотность, память рода",
+    key: ["книга", "знание", "память", "учение"],
+  },
+  "в": {
+    name: "Веди",
+    theological: "Ведение как духовное знание",
+    symbolic: "Прозрение, понимание",
+    national: "Мудрость старших, сохранённое знание",
+    key: ["ведение", "знание", "прозрение", "мудрость"],
+  },
+  "г": {
+    name: "Глаголь",
+    theological: "Слово как действие и молитва",
+    symbolic: "Речь, провозглашение",
+    national: "Слово как сила русского характера",
+    key: ["слово", "речь", "молитва", "Провозглашение"],
+  },
+  "д": {
+    name: "Добро",
+    theological: "Благость, добродетель",
+    symbolic: "Нравственная цель",
+    national: "Праведность, честность, «жить по правде»",
+    key: ["добро", "благость", "нравственность", "праведность"],
+  },
+  "е": {
+    name: "Есть",
+    theological: "Бытие как дар Творца",
+    symbolic: "Присутствие, утверждение реальности",
+    national: "Укоренённость в том, что дано историей и верой",
+    key: ["бытие", "присутствие", "реальность", "укоренённость"],
+  },
+  "ё": {
+    name: "Есть",
+    theological: "Бытие как дар Творца",
+    symbolic: "Присутствие, утверждение реальности",
+    national: "Укоренённость в том, что дано историей и верой",
+    key: ["бытие", "присутствие", "реальность", "укоренённость"],
+  },
+  "ж": {
+    name: "Живете",
+    theological: "Жизнь в Боге",
+    symbolic: "Движение, рост, оживление",
+    national: "Живая община, народ как организм",
+    key: ["жизнь", "движение", "рост", "община"],
+  },
+  "з": {
+    name: "Земля",
+    theological: "Тварный мир и человеческая плоть",
+    symbolic: "Основа, почва, предел",
+    national: "Родная земля, священная Русь",
+    key: ["земля", "почва", "основа", "родина"],
+  },
+  "и": {
+    name: "Иже",
+    theological: "Связь всего созданного",
+    symbolic: "Относительность, соотнесённость",
+    national: "Соборность, жизнь «с другими»",
+    key: ["связь", "соотнесённость", "соборность", " жизнь с другими"],
+  },
+  "й": {
+    name: "Иже",
+    theological: "Связь всего созданного",
+    symbolic: "Относительность, соотнесённость",
+    national: "Соборность, жизнь «с другими»",
+    key: ["связь", "соотнесённость", "соборность", " жизнь с другими"],
+  },
+  "к": {
+    name: "Како",
+    theological: "Вопрос перед тайной Промысла",
+    symbolic: "Путь, способ, форма",
+    national: "Поиск праведного устроения жизни",
+    key: ["путь", "способ", "форма", "поиск"],
+  },
+  "л": {
+    name: "Люди",
+    theological: "Община как образ церковного собрания",
+    symbolic: "Человечество",
+    national: "Народ, живая историческая общность",
+    key: ["люди", "община", "народ", "человечество"],
+  },
+  "м": {
+    name: "Мыслете",
+    theological: "Трезвение ума",
+    symbolic: "Внутренняя работа мысли",
+    national: "Рассудительность, глубина созерцания",
+    key: ["мысль", "ум", "рассудительность", "созерцание"],
+  },
+  "н": {
+    name: "Наш",
+    theological: "Общность в любви",
+    symbolic: "Принадлежность",
+    national: "Соборное «мы», а не «я»",
+    key: ["общность", "принадлежность", "мы", "соборность"],
+  },
+  "о": {
+    name: "Он",
+    theological: "Иной, мир вне себя",
+    symbolic: "Внешнее",
+    national: "Уважение к иному без потери своего",
+    key: ["иной", "внешнее", "уважение", "другой"],
+  },
+  "п": {
+    name: "Покой",
+    theological: "Мир душевный и упокоение в Боге",
+    symbolic: "Тишина, завершённость",
+    national: "Тишина монастыря, дом, порядок",
+    key: ["покой", "тишина", "мир", "завершённость"],
+  },
+  "р": {
+    name: "Рцы",
+    theological: "Исповедание истины",
+    symbolic: "\"Скажи\", произнеси",
+    national: "Прямое честное свидетельство",
+    key: ["сказ", "свидетельство", "исповедание", "прямое слово"],
+  },
+  "с": {
+    name: "Слово",
+    theological: "Логос, Христос как Слово",
+    symbolic: "Смысл, творящая сила",
+    national: "Почтение к слову как делу",
+    key: ["слово", "логос", "смысл", "творящая сила"],
+  },
+  "т": {
+    name: "Твердо",
+    theological: "Непоколебимость веры",
+    symbolic: "Прочность, устойчивость",
+    national: "Стойкость, крепость, строй",
+    key: ["твердость", "стойкость", "крепость", "устойчивость"],
+  },
+  "у": {
+    name: "Ук",
+    theological: "Связь, соединение",
+    symbolic: "Узел, соединение начал",
+    national: "Собранность поколений и земли",
+    key: ["связь", "соединение", "узлы", "собранность"],
+  },
+  "ф": {
+    name: "Ферт",
+    theological: "Книжный знак, память о традиции",
+    symbolic: "Особая форма",
+    national: "След культурной преемственности",
+    key: ["книга", "традиция", "форма", "преемственность"],
+  },
+  "х": {
+    name: "Хер",
+    theological: "Крестное начало, знак страдания и спасения",
+    symbolic: "Ограда святыни",
+    national: "Крест как центр мира",
+    key: ["крест", "святыня", "центр", "страдание и спасение"],
+  },
+  "ц": {
+    name: "Цы",
+    theological: "Различение и распознавание",
+    symbolic: "Движение к завершению",
+    national: "Точность, различение правды",
+    key: ["различение", "точность", "правда", "завершение"],
+  },
+  "ч": {
+    name: "Червь",
+    theological: "Смирение, память о тленности",
+    symbolic: "Малость человека",
+    national: "Кротость, отказ от гордыни",
+    key: ["смирение", "малость", "кротость", "отказ от гордыни"],
+  },
+  "ш": {
+    name: "Ша",
+    theological: "Тишина как условие молитвы",
+    symbolic: "Молчание, сокрытость",
+    national: "Внутреннее сосредоточение",
+    key: ["тишина", "молчание", "сокрытость", "сосредоточение"],
+  },
+  "щ": {
+    name: "Ща",
+    theological: "Собранность силы",
+    symbolic: "Напряжённый звук",
+    national: "Своеобразие русской речи",
+    key: ["собранность", "сила", "напряжённость", "своеобразие"],
+  },
+  "ъ": {
+    name: "Ъ (ер)",
+    theological: "Скрытая твёрдость",
+    symbolic: "Невидимая опора",
+    national: "Строгость формы, дисциплина",
+    key: ["твёрдость", "опора", "строгость", "дисциплина"],
+  },
+  "ы": {
+    name: "Ы (еры)",
+    theological: "Сложное соединение начал",
+    symbolic: "Промежуточный звук",
+    national: "Неповторимость русского языка",
+    key: ["соединение", "сложность", "неповторимость", "переход"],
+  },
+  "ь": {
+    name: "Ь (ерь)",
+    theological: "Смирение, мягкость",
+    symbolic: "Смягчение",
+    national: "Мягкость как часть силы",
+    key: ["смирение", "мягкость", "смягчение", "сила в мягкости"],
+  },
+  "э": {
+    name: "Есть",
+    theological: "Бытие как дар Творца",
+    symbolic: "Присутствие, утверждение реальности",
+    national: "Укоренённость в том, что дано историей и верой",
+    key: ["бытие", "присутствие", "реальность", "укоренённость"],
+  },
+  "ю": {
+    name: "Ю",
+    theological: "Соединённость, полнота",
+    symbolic: "Круг, завершение",
+    national: "Единство общины",
+    key: ["соединённость", "полнота", "круг", "единство"],
+  },
+  "я": {
+    name: "Я",
+    theological: "Личность в полноте",
+    symbolic: "Итог пути",
+    national: "Самосознание в «мы»",
+    key: ["личность", "полнота", "итог", "самосознание"],
+  },
+};
+
+function decodeWord(word) {
+  word = word.toLowerCase();
+  const result = [];
+  for (const ch of word) {
+    if (ch === " ") continue;
+    if (LETTER_DATA[ch]) {
+      result.push({ char: ch, ...LETTER_DATA[ch] });
+    } else {
+      result.push({
+        char: ch,
+        name: ch,
+        theological: "Неизвестная буква",
+        symbolic: "Неизвестный символ",
+        national: "Неизвестный смысл",
+        key: [],
+      });
+    }
+  }
+  return result;
+}
+
+function splitIntoWords(text) {
+  const words = text.trim().split(/\s+/);
+  return words.filter(w => w.length > 0);
+}
+
+function analyzeText(text) {
+  const words = splitIntoWords(text);
+  const allLetters = [];
+  const wordResults = [];
+
+  for (const w of words) {
+    const letters = decodeWord(w);
+    wordResults.push({ word: w, letters });
+    allLetters.push(...letters);
+  }
+
+  return { words: wordResults, allLetters };
+}
+
+function buildMission(allLetters) {
+  // Сбор уникальных ключевых слов
+  const keys = new Set();
+  for (const l of allLetters) {
+    for (const k of l.key) {
+      keys.add(k.trim());
+    }
+  }
+  const importantKeys = Array.from(keys).filter(k => k.length > 0);
+
+  // Простая формула миссии
+  if (importantKeys.length === 0) {
+    return "По этим буквам сложно сформировать миссию. Попробуй другое имя.";
+  }
+
+  // Выбираем первые 6–8 ключевых слов для миссии
+  const selected = importantKeys.slice(0, 8);
+
+  const missionText =
+    `Твоя миссия — быть личностью, которая через ${selected.join(", ")} ` +
+    `соединяет людей, хранит память и ведёт к внутреннему покою и соборному бытию.`;
+
+  return missionText;
+}
+
+function renderResult(result) {
+  const container = document.getElementById("result");
+  container.innerHTML = "";
+
+  for (const wr of result.words) {
+    const wordTitle = document.createElement("div");
+    wordTitle.className = "word-title";
+    wordTitle.textContent = "Слово: " + wr.word;
+    container.appendChild(wordTitle);
+
+    for (const letter of wr.letters) {
+      const row = document.createElement("div");
+      row.className = "letter-row";
+
+      const nameSpan = document.createElement("span");
+      nameSpan.className = "letter-name";
+      nameSpan.textContent = letter.name + " (" + letter.char + ")";
+
+      const mean1 = document.createElement("div");
+      mean1.className = "meaning";
+      mean1.textContent = "Богословский смысл: " + letter.theological;
+
+      const mean2 = document.createElement("div");
+      mean2.className = "meaning";
+      mean2.textContent = "Символический образ: " + letter.symbolic;
+
+      const mean3 = document.createElement("div");
+      mean3.className = "meaning";
+      mean3.textContent = "Русско-национальный оттенок: " + letter.national;
+
+      row.appendChild(nameSpan);
+      row.appendChild(mean1);
+      row.appendChild(mean2);
+      row.appendChild(mean3);
+
+      container.appendChild(row);
+    }
+
+    container.appendChild(document.createElement("hr"));
+  }
+
+  const formulaLine = document.createElement("div");
+  formulaLine.className = "formula";
+  const names = result.allLetters.map(l => l.name);
+  formulaLine.textContent = "Формула по буквам: " + names.join(" → ");
+  container.appendChild(formulaLine);
+
+  const storyLine = document.createElement("div");
+  storyLine.className = "formula";
+  storyLine.textContent = "Мини-сюжет: «" + names.join(" → ") + "»";
+  container.appendChild(storyLine);
+
+  // Миссия
+  const missionDiv = document.createElement("div");
+  missionDiv.className = "mission";
+  const missionTitle = document.createElement("div");
+  missionTitle.className = "mission-title";
+  missionTitle.textContent = "Миссия человека по имени:";
+
+  const missionText = document.createElement("div");
+  missionText.textContent = buildMission(result.allLetters);
+
+  missionDiv.appendChild(missionTitle);
+  missionDiv.appendChild(missionText);
+  container.appendChild(missionDiv);
+
+  container.style.display = "block";
+  document.getElementById("downloadBtn").style.display = "inline-block";
+}
+
+document.getElementById("analyzeBtn").addEventListener("click", function () {
+  const text = document.getElementById("inputText").value;
+  if (!text.trim()) {
+    alert("Введите имя для анализа.");
+    return;
+  }
+  const result = analyzeText(text);
+  renderResult(result);
+});
+
+document.getElementById("downloadBtn").addEventListener("click", function () {
+  const text = document.getElementById("inputText").value;
+  const content = document.getElementById("result").innerHTML;
+  const html = `
+    <html>
+    <head><title>Расшифровка: ${text}</title></head>
+    <body>
+      <h1>Буквенная расшифровка и миссия по церковнославянской системе</h1>
+      <p>Введённый текст: ${text}</p>
+      ${content}
+    </body>
+    </html>
+  `;
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "slavic_decoder_mission_result.html";
+  a.click();
+  URL.revokeObjectURL(url);
+});
+</script>
+
+</body>
+</html>
